@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>行程助手</title>
+<style>
+  :root{
+    --bg:#fbfbfa; --card:#fff; --ink:#14161a; --muted:#71767f;
+    --line:#e8e8e6; --accent:#2f6df6; --accent-soft:#eef4ff;
+    --ok:#0f8a5f; --warn:#b4581a;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .shell{max-width:780px;margin:0 auto;padding:0 20px 140px}
+  header{padding:40px 96px 26px 0;border-bottom:1px solid var(--line);margin-bottom:30px}
+  /* 新对话按钮：固定悬浮在右上角，对话再长也不用往上滚 */
+  button.fab{
+    position:fixed; top:16px; right:20px; z-index:30;
+    height:34px; padding:0 15px; border-radius:999px;
+    background:rgba(255,255,255,.82);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+    border:1px solid var(--line); color:var(--muted);
+    font-size:13px; font-weight:500; flex:none; white-space:nowrap;
+    box-shadow:0 1px 3px rgba(20,22,26,.05);
+  }
+  button.fab:hover:not(:disabled){background:#fff;color:var(--ink);border-color:#d6d6d3;opacity:1}
+  button.fab:disabled{opacity:.45}
+  h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em}
+  header p{margin:6px 0 0;color:var(--muted);font-size:13.5px}
+  button{
+    border:0;border-radius:12px;background:var(--ink);color:#fff;
+    font:inherit;font-weight:500;padding:0 22px;height:48px;cursor:pointer;
+    transition:opacity .15s,transform .08s,background .15s,color .15s,border-color .15s;
+  }
+  button:hover:not(:disabled){opacity:.88}
+  button:active:not(:disabled){transform:translateY(1px)}
+  button:disabled{opacity:.35;cursor:default}
+  .msg{margin-bottom:22px;display:flex;flex-direction:column}
+  .msg.user{align-items:flex-end}
+  .who{font-size:11.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:7px}
+  .bubble{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;max-width:100%}
+  .msg.user .bubble{background:var(--accent-soft);border-color:#dbe6ff}
+  .bot .bubble{padding:18px 22px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+  .chip{font-size:12.5px;padding:5px 11px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--muted)}
+  .chip b{color:var(--ink);font-weight:600}
+  .chip.ok{border-color:#c9e9dc;background:#f2fbf7;color:var(--ok)}
+  .chip.warn{border-color:#f2ddc9;background:#fdf7f2;color:var(--warn)}
+  .bubble h2{font-size:16.5px;margin:22px 0 10px;font-weight:600}
+  .bubble h2:first-child,.bubble h3:first-child{margin-top:0}
+  .bubble h3{font-size:14.5px;margin:18px 0 8px;font-weight:600;color:#33363d}
+  .bubble p{margin:10px 0}
+  .bubble ul{margin:10px 0;padding-left:20px}
+  .bubble li{margin:4px 0}
+  .bubble table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px}
+  .bubble th,.bubble td{border:1px solid var(--line);padding:8px 11px;text-align:left}
+  .bubble th{background:#fafaf9;font-weight:600;color:#33363d}
+  .bubble hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+  .bubble code{background:#f4f4f2;padding:1px 5px;border-radius:4px;font-size:13px}
+  .composer{
+    position:fixed;left:0;right:0;bottom:0;
+    background:linear-gradient(to top,var(--bg) 62%,rgba(251,251,250,0));
+    padding:20px 20px 26px;
+  }
+  .inner{max-width:780px;margin:0 auto;display:flex;gap:10px;align-items:flex-end}
+  textarea{
+    flex:1;resize:none;border:1px solid var(--line);border-radius:12px;
+    padding:12px 15px;font:inherit;color:inherit;background:var(--card);
+    min-height:48px;max-height:150px;outline:none;transition:border-color .15s;
+  }
+  textarea:focus{border-color:#c9d5ee}
+  textarea::placeholder{color:#a8adb6}
+  .hint{max-width:780px;margin:10px auto 0;font-size:12px;color:var(--muted);text-align:center}
+  .working{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13.5px}
+  .dots span{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-right:3px;animation:b 1.2s infinite}
+  .dots span:nth-child(2){animation-delay:.15s}
+  .dots span:nth-child(3){animation-delay:.3s}
+  @keyframes b{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+  .err .bubble{border-color:#f0cfcf;background:#fdf5f5}
+</style>
+</head>
+<body>
+<button id="newchat" class="fab">新对话</button>
+<div class="shell">
+  <header>
+    <h1>行程助手</h1>
+    <p>说出出发地、目的地和预算，我用真实车次航班和天气给你排一版方案。</p>
+  </header>
+  <div id="log"></div>
+</div>
+
+<div class="composer">
+  <div class="inner">
+    <textarea id="input" rows="1" placeholder="比如：从泉州去北京玩三天，预算 3000，想坐飞机"></textarea>
+    <button id="send">发送</button>
+  </div>
+  <div class="hint">Enter 发送 · Shift + Enter 换行 · 首次规划约 20–60 秒</div>
+</div>
+
+<script>
+(function () {
+  const log = document.getElementById('log');
+  const input = document.getElementById('input');
+  const send = document.getElementById('send');
+  const newchat = document.getElementById('newchat');
+
+  const genId = () => 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  let uid = localStorage.getItem('trip_uid') || genId();
+  localStorage.setItem('trip_uid', uid);
+  let mode = 'plan';
+  let busy = false;
+  let timer = null;
+
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const inline = s => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+
+  function md(src) {
+    const L = String(src || '').split('\n');
+    let out = '', i = 0;
+    while (i < L.length) {
+      const line = L[i];
+      if (!line.trim()) { i++; continue; }
+      if (/^\s*\|/.test(line) && /^\s*\|[\s:|-]+\|\s*$/.test(L[i + 1] || '')) {
+        const cut = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+        const head = cut(line); i += 2;
+        const rows = [];
+        while (i < L.length && /^\s*\|/.test(L[i])) { rows.push(cut(L[i])); i++; }
+        out += '<table><thead><tr>' + head.map(c => '<th>' + inline(c) + '</th>').join('') +
+          '</tr></thead><tbody>' + rows.map(r => '<tr>' +
+          r.map(c => '<td>' + inline(c) + '</td>').join('') + '</tr>').join('') +
+          '</tbody></table>';
+        continue;
+      }
+      if (/^###\s/.test(line)) { out += '<h3>' + inline(line.replace(/^###\s/, '')) + '</h3>'; i++; continue; }
+      if (/^#{1,2}\s/.test(line)) { out += '<h2>' + inline(line.replace(/^#{1,2}\s/, '')) + '</h2>'; i++; continue; }
+      if (/^\s*[-*]\s/.test(line)) {
+        const items = [];
+        while (i < L.length && /^\s*[-*]\s/.test(L[i])) { items.push(L[i].replace(/^\s*[-*]\s/, '')); i++; }
+        out += '<ul>' + items.map(t => '<li>' + inline(t) + '</li>').join('') + '</ul>';
+        continue;
+      }
+      if (/^---+$/.test(line.trim())) { out += '<hr>'; i++; continue; }
+      const buf = [];
+      while (i < L.length && L[i].trim() && !/^(#{1,3}\s|\s*[-*]\s|\s*\||---+$)/.test(L[i])) {
+        buf.push(L[i]); i++;
+      }
+      if (buf.length) out += '<p>' + inline(buf.join(' ')) + '</p>';
+      else i++;
+    }
+    return out;
+  }
+
+  function add(role, html) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + role + (role === 'err' ? ' err' : '');
+    d.innerHTML = '<div class="who">' + (role === 'user' ? '你' : '助手') + '</div>' +
+      '<div class="bubble">' + html + '</div>';
+    log.appendChild(d);
+    d.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    return d;
+  }
+
+  function greeting() {
+    add('bot', '<p>告我出发地、预算和时间，我就能开始。' +
+      '<strong>没想好去哪也行</strong>，我按当季热门和你的预算替你挑一个。</p>' +
+      '<p style="color:#71717a">“下周从泉州出去，还没想好去哪，预算 3000，玩三天”<br>' +
+      '“从泉州去北京玩三天，预算 3000，想坐飞机”</p>');
+  }
+
+  function chips(d) {
+    const c = [];
+    if (d.origin || d.destination) c.push('<span class="chip">' + esc(d.origin || '?') + ' → ' + esc(d.destination || '?') + '</span>');
+    if (d.destination_source === 'recommended') c.push('<span class="chip ok">目的地 AI 推荐</span>');
+    if (d.days) c.push('<span class="chip">' + d.days + ' 天</span>');
+    if (d.budget) c.push('<span class="chip">预算 <b>' + d.budget + '</b> 元</span>');
+    if (d.transport_cost) c.push('<span class="chip">交通 <b>' + d.transport_cost + '</b> 元</span>');
+    if (d.budget_ok) c.push('<span class="chip ' + (d.budget_ok === 'pass' ? 'ok' : 'warn') + '">' +
+      (d.budget_ok === 'pass' ? '预算内' : '超预算') + '</span>');
+    if (d.bad_weather === true) c.push('<span class="chip warn">天气有风险</span>');
+    else if (d.bad_weather === false) c.push('<span class="chip ok">天气正常</span>');
+    if (d.rounds) c.push('<span class="chip">检索 ' + d.rounds + ' 轮</span>');
+    return c.length ? '<div class="chips">' + c.join('') + '</div>' : '';
+  }
+
+  function alts(d) {
+    if (d.destination_source !== 'recommended') return '';
+    const others = (d.destination_options || []).filter(x => x !== d.destination);
+    if (!others.length) return '';
+    return '<p style="color:#71767f;font-size:13px;margin:14px 0 0">其他候选：' +
+      others.map(esc).join('、') + '　想换一个就点右上角「新对话」再问一次</p>';
+  }
+
+  function working() {
+    const d = add('bot', '<div class="working"><span class="dots"><span></span><span></span><span></span></span>' +
+      '<span class="wtxt">正在查车次、比价格、看天气… 0s</span></div>');
+    const t0 = Date.now();
+    timer = setInterval(() => {
+      const el = d.querySelector('.wtxt');
+      if (el) el.textContent = '正在查车次、比价格、看天气… ' + Math.round((Date.now() - t0) / 1000) + 's';
+    }, 1000);
+    return d;
+  }
+
+  async function call(path, body) {
+    const r = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 160));
+    return r.json();
+  }
+
+  async function submit() {
+    const text = input.value.trim();
+    if (!text || busy) return;
+    busy = true; send.disabled = true; newchat.disabled = true;
+    input.value = ''; input.style.height = 'auto';
+    add('user', esc(text));
+    const w = working();
+    try {
+      const d = mode === 'plan'
+        ? await call('/travel/plan', { user_id: uid, text: text })
+        : await call('/travel/resume', { user_id: uid, answer: text });
+      clearInterval(timer); w.remove();
+      if (d.status === 'need_info') {
+        mode = 'resume';
+        add('bot', '<p>' + esc(d.question || '还需要补充信息') + '</p>');
+      } else {
+        mode = 'plan';
+        add('bot', md(d.answer || '（没有返回内容）') + chips(d) + alts(d));
+      }
+    } catch (e) {
+      clearInterval(timer); w.remove();
+      mode = 'resume';
+      add('err', '<p>请求失败：' + esc(e.message) + '</p>' +
+        '<p style="color:#71767f;font-size:13px">可以直接再发一次；一直失败就点右上角「新对话」重开。</p>');
+    } finally {
+      busy = false; send.disabled = false; newchat.disabled = false; input.focus();
+    }
+  }
+
+  newchat.onclick = async () => {
+    if (busy) return;
+    const old = uid;
+    newchat.disabled = true;
+    newchat.textContent = '清理中…';
+    try { await call('/travel/reset', { user_id: old }); } catch (e) { /* 服务不通也要能重开 */ }
+    // 双保险：即使后端没删掉，换一个新 thread_id 也是全新会话
+    uid = genId();
+    localStorage.setItem('trip_uid', uid);
+    mode = 'plan';
+    log.innerHTML = '';
+    greeting();
+    newchat.disabled = false;
+    newchat.textContent = '新对话';
+    input.focus();
+  };
+
+  send.onclick = submit;
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
+  });
+  input.addEventListener('input', () => {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 150) + 'px';
+  });
+
+  greeting();
+})();
+</script>
+</body>
+</html>
