@@ -52,3 +52,9 @@ test/              冒烟测试
 - **MCP 工具加载失败不阻塞启动**：重试 2 次后退化成无工具模式并记录日志。之前直接在 `lifespan` 里 `await` 拉工具，一旦超时整个服务 `Application startup failed`，起不来。
 - **`interrupt` 只用在无法替用户猜的参数**（出发地、预算）；`Command(resume=...)` 唤醒对应中断点。
 - **条件回环有轮数上限**：超限后带着警告出方案，避免无限循环烧 token。
+
+<!-- 界面截图：把截图放到 docs/screenshots/ 后，取消下面注释并改文件名
+## 界面截图
+
+![界面截图](docs/screenshots/home.png)
+-->
